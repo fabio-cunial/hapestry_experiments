@@ -10,7 +10,7 @@ import java.util.zip.*;
 public class FindKanpigLikeWindows {
     
     /**
-     * java FindKanpigWindows dipcall_50_merged.vcf.gz 50 500 0.9 0.97 4 2
+     * java FindKanpigLikeWindows dipcall_50_merged.vcf.gz 50 500 0.9 0.97 4 2 | sort -k4,4nr | awk '{ if ($3-$2<=10000 && $3-$2>=300) print $0 }' 
      *
      * @param args names correspond to kanpig's command-line arguments.
      */
@@ -38,7 +38,7 @@ public class FindKanpigLikeWindows {
         last=-1; currentChr=""; currentFirst=-1; currentLast=-1;
         while (str!=null) {
             tokens=str.split("\t");
-            tokens[3].toLowerCase(); tokens[4].toLowerCase();
+            tokens[3]=tokens[3].toLowerCase(); tokens[4]=tokens[4].toLowerCase();
             pos=Integer.parseInt(tokens[1]);
             if (!tokens[0].equals(currentChr) || pos>currentLast+NEIGHDIST) {
                 if (last>=0) {
@@ -113,7 +113,7 @@ public class FindKanpigLikeWindows {
             if (lengths[i]<sizemin) continue;
             for (j=i+1; j<=last; j++) {
                 if (lengths[j]<sizemin || types[j]!=types[i]) continue;
-                if (Math.min(lengths[i],lengths[j])/Math.max(lengths[i],lengths[j])>=sizesim && kmerSimilarity(kmers[i],kmers[j],minkfreq)>=seqsim) nPairs++;
+                if (((double)Math.min(lengths[i],lengths[j]))/((double)(Math.max(lengths[i],lengths[j])))>=sizesim && kmerSimilarity(kmers[i],kmers[j],minkfreq)>=seqsim) nPairs++;
             }
         }
         return nPairs;
@@ -121,12 +121,11 @@ public class FindKanpigLikeWindows {
     
     
     private static final double kmerSimilarity(HashMap<String,Integer> map1, HashMap<String,Integer> map2, int minkfreq) {
-        int i;
-        double out, count1, count2;
+        double count1, count2, numerator, denominator;
         String key;
         Iterator<String> iterator;
         
-        out=1.0;
+        numerator=0.0; denominator=0.0; 
         iterator=map1.keySet().iterator();
         while (iterator.hasNext()) {
             key=iterator.next();
@@ -134,21 +133,26 @@ public class FindKanpigLikeWindows {
             if (map2.containsKey(key)) {
                 count2=map2.get(key).intValue();
                 if (Math.abs(count1)+Math.abs(count2)<minkfreq) continue;
-                out-=Math.abs(count1-count2)/(Math.abs(count1)+Math.abs(count2));
+                denominator+=Math.abs(count1)+Math.abs(count2);
+		numerator+=Math.abs(count1-count2);
             }
             else {
                 if (Math.abs(count1)<minkfreq) continue;
-                out-=1.0;
+                denominator+=Math.abs(count1);
+		numerator+=Math.abs(count1);
             }
         }
         iterator=map2.keySet().iterator();
         while (iterator.hasNext()) {
             key=iterator.next();
             count2=map2.get(key).intValue();
-            if (Math.abs(count2)<minkfreq || map1.containsKey(key)) continue;
-            out-=1.0;
+            if (map1.containsKey(key) || Math.abs(count2)<minkfreq) continue;
+            denominator+=Math.abs(count2);
+	    numerator+=Math.abs(count2);
         }
-        return out;
+	if (denominator==0) return 0.0;
+	else if (numerator==0) return 1.0;
+        return 1.0-(numerator/denominator);
     }
     
 }
